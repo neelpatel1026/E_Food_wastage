@@ -57,14 +57,26 @@ function App() {
   useGetItemsByCity();
   useGetMyOrders();
 
-  // Create socket once on app mount
+  // Connect Socket.IO only for authenticated users (prevents polling spam on /signin)
   useEffect(() => {
-    const socketInstance = io(serverUrl, { withCredentials: true });
+    if (!userData?._id || !serverUrl) {
+      dispatch(setSocket(null));
+      return;
+    }
+
+    const socketInstance = io(serverUrl, {
+      withCredentials: true,
+      transports: ["websocket", "polling"],
+      reconnectionAttempts: 8,
+      reconnectionDelay: 2000,
+    });
     dispatch(setSocket(socketInstance));
+
     return () => {
       socketInstance.disconnect();
+      dispatch(setSocket(null));
     };
-  }, [dispatch]);
+  }, [dispatch, userData?._id]);
 
   // Handle identity mapping and connection/reconnection events
   useEffect(() => {

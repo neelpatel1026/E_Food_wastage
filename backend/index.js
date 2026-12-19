@@ -30,14 +30,45 @@ const app = express();
 const server = http.createServer(app);
 
 const clientUrl = process.env.CLIENT_URL ? process.env.CLIENT_URL.replace(/\/$/, "") : "";
+const extraOrigins = (process.env.ALLOWED_ORIGINS || "")
+  .split(",")
+  .map((o) => o.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
 const allowedOrigins = [
   "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://e-food-wastage.vercel.app",
   clientUrl,
+  ...extraOrigins,
 ].filter(Boolean);
+
+// Strictly scoped to this project's own Vercel preview deployments
+const VERCEL_PREVIEW_PATTERNS = [
+  /^https:\/\/e-food-wastage-[a-z0-9-]+-neelpatel1026s-projects\.vercel\.app$/,
+  /^https:\/\/e-food-wastage-git-[a-z0-9-]+-neelpatel1026s-projects\.vercel\.app$/,
+];
+
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  const normalized = origin.replace(/\/$/, "");
+  if (allowedOrigins.includes(normalized)) return true;
+  return VERCEL_PREVIEW_PATTERNS.some((pattern) => pattern.test(normalized));
+};
+
+const corsOriginHandler = (origin, callback) => {
+  if (isAllowedOrigin(origin)) {
+    return callback(null, true);
+  }
+  console.warn(`[CORS blocked] origin=${origin}`);
+  return callback(new Error("Not allowed by CORS"));
+};
+
+app.set("trust proxy", 1);
 
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins,
+    origin: corsOriginHandler,
     methods: ["GET", "POST"],
     credentials: true,
   },
@@ -49,14 +80,11 @@ app.set("io", io);
 ================================ */
 app.use(
   cors({
-    origin: function (origin, callback) {
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      callback(new Error("Not allowed by CORS"));
-    },
+    origin: corsOriginHandler,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
+    optionsSuccessStatus: 204,
   })
 );
 
