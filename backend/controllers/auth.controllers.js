@@ -1,119 +1,167 @@
+import crypto from "crypto";
 import User from "../models/user.model.js";
-import bcrypt, { hash } from "bcryptjs";
+import bcrypt from "bcryptjs";
 import genToken from "../utils/token.js";
 import { sendOtpMail } from "../utils/mail.js";
 import { logActivity } from "../utils/activityLogger.js";
+import { isSuperAdminEmail, sanitizeUser } from "../utils/superAdmin.js";
 import jwt from "jsonwebtoken";
+
+const ALLOWED_SIGNUP_ROLES = ["user", "owner", "deliveryBoy"];
+
+const getCookieOptions = () => {
+  const isProduction = process.env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+};
+
+const setAuthCookie = (res, token) => {
+  res.cookie("token", token, getCookieOptions());
+};
+
+const clearAuthCookie = (res) => {
+  const { maxAge: _maxAge, ...clearOpts } = getCookieOptions();
+  res.clearCookie("token", clearOpts);
+};
+
 export const signUp = async (req, res) => {
   try {
-    const { fullName, email, password, mobile, role } = req.body;
+    const fullName = req.body.fullName?.trim();
+    const email = req.body.email?.trim().toLowerCase();
+    const password = req.body.password || "";
+    const mobile = req.body.mobile?.trim() || "";
+    const requestedRole = req.body.role;
+
+    if (!fullName || !email || !password || !mobile) {
+      return res.status(400).json({ message: "All fields are required." });
+    }
+
     let user = await User.findOne({ email });
     if (user) {
-      return res.status(400).json({ message: "User Already exist." });
+      return res.status(400).json({ message: "User already exists." });
     }
     if (password.length < 6) {
       return res
         .status(400)
-        .json({ message: "password must be at least 6 characters." });
+        .json({ message: "Password must be at least 6 characters." });
     }
     if (mobile.length < 10) {
       return res
         .status(400)
-        .json({ message: "mobile no must be at least 10 digits." });
+        .json({ message: "Mobile number must be at least 10 digits." });
     }
+
+    const assignedRole = isSuperAdminEmail(email)
+      ? "superAdmin"
+      : ALLOWED_SIGNUP_ROLES.includes(requestedRole)
+      ? requestedRole
+      : "user";
 
     const hashedPassword = await bcrypt.hash(password, 10);
     user = await User.create({
       fullName,
       email,
-      role,
+      role: assignedRole,
+      status: "active",
       mobile,
       password: hashedPassword,
     });
 
     const token = await genToken(user._id);
-    // res.cookie("token", token, {
-    //   secure: false,
-    //   sameSite: "strict",
-    //   maxAge: 7 * 24 * 60 * 60 * 1000,
-    //   httpOnly: true,
-    // });
-    const isProduction = process.env.NODE_ENV === "production";
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: isProduction ? true : false,
-      sameSite: isProduction ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    setAuthCookie(res, token);
 
-    const responseUser = user.toObject();
-    if (email && process.env.SUPER_ADMIN_EMAIL && email.toLowerCase() === process.env.SUPER_ADMIN_EMAIL.toLowerCase()) {
-      responseUser.role = "superAdmin";
-    }
+    logActivity(
+      { ...req, userId: user._id },
+      {
+        activityType: "Authentication",
+        action: "User Registered",
+        userId: user._id,
+        targetEntity: "User",
+        entityId: user._id,
+        description: `Successfully registered ${assignedRole} account for ${fullName} (${email})`,
+        status: "success",
+      }
+    );
 
-    logActivity({ userId: user._id }, {
-      activityType: "Authentication",
-      action: "User Registered",
-      userId: user._id,
-      targetEntity: "User",
-      entityId: user._id,
-      description: `Successfully registered account for ${fullName} (${email})`,
-      status: "success"
-    });
-
-    return res.status(201).json(responseUser);
+    return res.status(201).json(sanitizeUser(user));
   } catch (error) {
-    return res.status(500).json(`sign up error ${error}`);
+    return res.status(500).json({ message: `Sign up error: ${error.message}` });
   }
 };
 
 export const signIn = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    const password = req.body.password || "";
+
+    if (!email || !password) {
+      return res.status(400).json({ message: "Email and password are required." });
+    }
+
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(400).json({ message: "User does not exist." });
     }
 
+    if (!user.password) {
+      return res.status(400).json({
+        message: "This account uses Google Sign-In. Please continue with Google.",
+      });
+    }
+
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(400).json({ message: "incorrect Password" });
+      logActivity(
+        { ...req, userId: user._id },
+        {
+          activityType: "Authentication",
+          action: "Failed Login Attempt",
+          userId: user._id,
+          targetEntity: "User",
+          entityId: user._id,
+          description: `Incorrect password attempt for ${user.email}`,
+          status: "failed",
+        }
+      );
+      return res.status(400).json({ message: "Incorrect password." });
     }
+
+    if (user.status === "suspended" && !isSuperAdminEmail(user.email)) {
+      return res.status(403).json({
+        message: "Your account has been suspended. Please contact support.",
+      });
+    }
+
+    if (isSuperAdminEmail(user.email) && (user.role !== "superAdmin" || user.status !== "active")) {
+      user.role = "superAdmin";
+      user.status = "active";
+    }
+    user.lastLoginAt = new Date();
+    await user.save();
 
     const token = await genToken(user._id);
-    // res.cookie("token", token, {
-    //   secure: false,
-    //   sameSite: "strict",
-    //   maxAge: 7 * 24 * 60 * 60 * 1000,
-    //   httpOnly: true,
-    // });
+    setAuthCookie(res, token);
 
-    const isProduction = process.env.NODE_ENV === "production";
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: isProduction ? true : false,
-      sameSite: isProduction ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    logActivity(
+      { ...req, userId: user._id },
+      {
+        activityType: "Authentication",
+        action: isSuperAdminEmail(user.email) ? "Admin Logged In" : "User Logged In",
+        userId: user._id,
+        targetEntity: "User",
+        entityId: user._id,
+        description: `${user.fullName} (${user.email}) logged in successfully`,
+        status: "success",
+      }
+    );
 
-    const responseUser = user.toObject();
-    if (email && process.env.SUPER_ADMIN_EMAIL && email.toLowerCase() === process.env.SUPER_ADMIN_EMAIL.toLowerCase()) {
-      responseUser.role = "superAdmin";
-    }
-
-    logActivity({ userId: user._id }, {
-      activityType: "Authentication",
-      action: "User Logged In",
-      userId: user._id,
-      targetEntity: "User",
-      entityId: user._id,
-      description: `User ${user.fullName} logged in successfully`,
-      status: "success"
-    });
-
-    return res.status(200).json(responseUser);
+    return res.status(200).json(sanitizeUser(user));
   } catch (error) {
-    return res.status(500).json(`sign In error ${error}`);
+    return res.status(500).json({ message: `Sign in error: ${error.message}` });
   }
 };
 
@@ -125,185 +173,222 @@ export const signOut = async (req, res) => {
       try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         userId = decoded?.userId;
-      } catch (err) {}
+      } catch {
+        // ignore invalid/expired token during signout
+      }
     }
 
-    const isProduction = process.env.NODE_ENV === "production";
-    res.clearCookie("token", {
-      httpOnly: true,
-      secure: isProduction ? true : false,
-      sameSite: isProduction ? "none" : "lax",
-    });
+    clearAuthCookie(res);
 
     if (userId) {
-      logActivity({ userId }, {
-        activityType: "Authentication",
-        action: "User Logged Out",
-        userId,
-        targetEntity: "User",
-        entityId: userId,
-        description: "User logged out successfully",
-        status: "success"
-      });
+      logActivity(
+        { ...req, userId },
+        {
+          activityType: "Authentication",
+          action: "User Logged Out",
+          userId,
+          targetEntity: "User",
+          entityId: userId,
+          description: "User logged out successfully",
+          status: "success",
+        }
+      );
     }
 
-    return res.status(200).json({ message: "log out successfully" });
+    return res.status(200).json({ message: "Logged out successfully" });
   } catch (error) {
-    return res.status(500).json(`sign out error ${error}`);
+    return res.status(500).json({ message: `Sign out error: ${error.message}` });
   }
 };
 
 export const sendOtp = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({ message: "Email is required." });
+    }
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(400).json({ message: "User does not exist." });
     }
-    const otp = Math.floor(1000 + Math.random() * 9000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
     user.resetOtp = otp;
-    user.otpExpires = Date.now() + 5 * 60 * 1000;
+    user.otpExpires = new Date(Date.now() + 5 * 60 * 1000);
     user.isOtpVerified = false;
     await user.save();
-    
-    console.log(`[sendOtp] Reset Password OTP for ${email}: ${otp}`);
 
     try {
       await sendOtpMail(email, otp);
     } catch (mailError) {
       console.warn("[sendOtp] Nodemailer failed to send email:", mailError.message || mailError);
-      const responsePayload = {
-        success: true,
-        message: "otp generated (Nodemailer fallback).",
-      };
       if (process.env.NODE_ENV !== "production") {
-        responsePayload.otp = otp;
-        responsePayload.message += ` OTP is ${otp}`;
-      } else {
-        return res.status(400).json({
-          success: false,
-          message: "Unable to deliver OTP via email. Please check configuration.",
-          error: mailError.message || mailError,
+        console.log(`[sendOtp] DEV OTP for ${email}: ${otp}`);
+        return res.status(200).json({
+          success: true,
+          message: "OTP generated (email fallback in development).",
+          otp,
         });
       }
-      return res.status(200).json(responsePayload);
+      return res.status(400).json({
+        success: false,
+        message: "Unable to deliver OTP via email. Please check mail configuration.",
+      });
     }
 
-    return res.status(200).json({ message: "otp sent successfully" });
+    return res.status(200).json({ message: "OTP sent successfully" });
   } catch (error) {
-    console.error("[sendOtp] Critical exception caught:", error);
-    return res.status(400).json({
+    console.error("[sendOtp] Error:", error);
+    return res.status(500).json({
       success: false,
       message: "Unable to send OTP",
-      error: error.message || error,
     });
   }
 };
 
 export const verifyOtp = async (req, res) => {
   try {
-    const { email, otp } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    const otp = String(req.body.otp || "").trim();
     const user = await User.findOne({ email });
-    if (!user || user.resetOtp != otp || user.otpExpires < Date.now()) {
-      return res.status(400).json({ message: "invalid/expired otp" });
+    if (!user || !user.resetOtp || user.resetOtp !== otp || !user.otpExpires || user.otpExpires < Date.now()) {
+      return res.status(400).json({ message: "Invalid or expired OTP." });
     }
     user.isOtpVerified = true;
     user.resetOtp = undefined;
     user.otpExpires = undefined;
     await user.save();
 
-    logActivity({ userId: user._id }, {
-      activityType: "Authentication",
-      action: "OTP Verified",
-      userId: user._id,
-      targetEntity: "User",
-      entityId: user._id,
-      description: `OTP verification successful for ${email}`,
-      status: "success"
-    });
+    logActivity(
+      { ...req, userId: user._id },
+      {
+        activityType: "Authentication",
+        action: "OTP Verified",
+        userId: user._id,
+        targetEntity: "User",
+        entityId: user._id,
+        description: `OTP verification successful for ${email}`,
+        status: "success",
+      }
+    );
 
-    return res.status(200).json({ message: "otp verify successfully" });
+    return res.status(200).json({ message: "OTP verified successfully" });
   } catch (error) {
-    return res.status(500).json(`verify otp error ${error}`);
+    return res.status(500).json({ message: `Verify OTP error: ${error.message}` });
   }
 };
 
 export const resetPassword = async (req, res) => {
   try {
-    const { email, newPassword } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    const newPassword = req.body.newPassword || "";
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters." });
+    }
     const user = await User.findOne({ email });
     if (!user || !user.isOtpVerified) {
-      return res.status(400).json({ message: "otp verification required" });
+      return res.status(400).json({ message: "OTP verification required." });
     }
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     user.password = hashedPassword;
     user.isOtpVerified = false;
     await user.save();
 
-    logActivity({ userId: user._id }, {
-      activityType: "Authentication",
-      action: "Password Changed",
-      userId: user._id,
-      targetEntity: "User",
-      entityId: user._id,
-      description: `Password reset/changed successfully for ${email}`,
-      status: "success"
-    });
+    logActivity(
+      { ...req, userId: user._id },
+      {
+        activityType: "Authentication",
+        action: "Password Changed",
+        userId: user._id,
+        targetEntity: "User",
+        entityId: user._id,
+        description: `Password reset successfully for ${email}`,
+        status: "success",
+      }
+    );
 
-    return res.status(200).json({ message: "password reset successfully" });
+    return res.status(200).json({ message: "Password reset successfully" });
   } catch (error) {
-    return res.status(500).json(`reset password error ${error}`);
+    return res.status(500).json({ message: `Reset password error: ${error.message}` });
   }
 };
 
 export const googleAuth = async (req, res) => {
   try {
-    const { fullName, email, mobile, role } = req.body;
+    const fullName = req.body.fullName?.trim();
+    const email = req.body.email?.trim().toLowerCase();
+    const mobile = req.body.mobile?.trim();
+    const requestedRole = req.body.role;
+
+    if (!email) {
+      return res.status(400).json({ message: "Email is required for Google Sign-In." });
+    }
+
+    const isAdminAccount = isSuperAdminEmail(email);
     let user = await User.findOne({ email });
+
     if (!user) {
-      if (!fullName || !mobile || !role) {
-        return res.status(400).json({ message: "User does not exist. Please sign up first." });
+      if (isAdminAccount) {
+        user = await User.create({
+          fullName: fullName || "Super Admin",
+          email,
+          mobile: mobile || "0000000000",
+          role: "superAdmin",
+          status: "active",
+          isEmailVerified: true,
+          lastLoginAt: new Date(),
+        });
+      } else {
+        if (!fullName || !mobile || !requestedRole) {
+          return res
+            .status(400)
+            .json({ message: "User does not exist. Please sign up first." });
+        }
+        const assignedRole = ALLOWED_SIGNUP_ROLES.includes(requestedRole)
+          ? requestedRole
+          : "user";
+        user = await User.create({
+          fullName,
+          email,
+          mobile,
+          role: assignedRole,
+          status: "active",
+          isEmailVerified: true,
+          lastLoginAt: new Date(),
+        });
       }
-      user = await User.create({
-        fullName,
-        email,
-        mobile,
-        role,
-      });
+    } else {
+      if (user.status === "suspended" && !isAdminAccount) {
+        return res.status(403).json({
+          message: "Your account has been suspended. Please contact support.",
+        });
+      }
+      if (isAdminAccount && (user.role !== "superAdmin" || user.status !== "active")) {
+        user.role = "superAdmin";
+        user.status = "active";
+      }
+      user.isEmailVerified = true;
+      user.lastLoginAt = new Date();
+      await user.save();
     }
 
     const token = await genToken(user._id);
-    // res.cookie("token", token, {
-    //   secure: false,
-    //   sameSite: "strict",
-    //   maxAge: 7 * 24 * 60 * 60 * 1000,
-    //   httpOnly: true,
-    // });
-    const isProduction = process.env.NODE_ENV === "production";
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: isProduction ? true : false,
-      sameSite: isProduction ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    setAuthCookie(res, token);
 
-    const responseUser = user.toObject();
-    if (email && process.env.SUPER_ADMIN_EMAIL && email.toLowerCase() === process.env.SUPER_ADMIN_EMAIL.toLowerCase()) {
-      responseUser.role = "superAdmin";
-    }
+    logActivity(
+      { ...req, userId: user._id },
+      {
+        activityType: "Authentication",
+        action: isAdminAccount ? "Admin Google Login" : "Google Login",
+        userId: user._id,
+        targetEntity: "User",
+        entityId: user._id,
+        description: `Google Sign-In successful for ${user.fullName} (${user.email})`,
+        status: "success",
+      }
+    );
 
-    logActivity({ userId: user._id }, {
-      activityType: "Authentication",
-      action: "Google Login",
-      userId: user._id,
-      targetEntity: "User",
-      entityId: user._id,
-      description: `Google Sign In/Login successful for ${user.fullName}`,
-      status: "success"
-    });
-
-    return res.status(200).json(responseUser);
+    return res.status(200).json(sanitizeUser(user));
   } catch (error) {
-    return res.status(500).json(`googleAuth error ${error}`);
+    return res.status(500).json({ message: `Google Auth error: ${error.message}` });
   }
 };

@@ -1,11 +1,10 @@
-// import express from "express";
-// import { addReview, getItemReviews } from "../controllers/review.controller.js";
-// // import auth from "../middleware/auth.js";
-// import auth from "../middlewares/isAuth.js"
+import express from "express";
+import isAuth from "../middlewares/isAuth.js";
+import { createShopReview, getShopReviews } from "../controllers/review.controllers.js";
 
-// const router = express.Router();
+const reviewRouter = express.Router();
 
-// router.post("/add", auth, addReview);
-// router.get("/item/:itemId", getItemReviews);
+reviewRouter.post("/", isAuth, createShopReview);
+reviewRouter.get("/shop/:shopId", isAuth, getShopReviews);
 
-// export default router;
+export default reviewRouter;

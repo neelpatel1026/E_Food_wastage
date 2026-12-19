@@ -1,42 +1,45 @@
-import axios from 'axios'
-import React, { useEffect } from 'react'
-import { serverUrl } from '../App'
-import { useDispatch, useSelector } from 'react-redux'
-import {  setCurrentAddress, setCurrentCity, setCurrentState, setUserData } from '../redux/userSlice'
-import { setAddress, setLocation } from '../redux/mapSlice'
+import axios from "axios";
+import { useEffect, useRef } from "react";
+import { serverUrl } from "../App";
+import { useSelector } from "react-redux";
+
+const THROTTLE_MS = 30000;
 
 function useUpdateLocation() {
-    const dispatch=useDispatch()
-    const {userData}=useSelector(state=>state.user)
- 
-    useEffect(()=>{
-        if (!userData) return;
-        const updateLocation=async (lat,lon) => {
-            try {
-                const result=await axios.post(`${serverUrl}/api/user/update-location`,{lat,lon},{withCredentials:true})
-                console.log(result.data)
-            } catch (error) {
-                console.log("update location error", error)
-            }
-        }
+  const { userData } = useSelector((state) => state.user);
+  const lastSentRef = useRef(0);
 
-        if (!navigator.geolocation) {
-          console.warn("Geolocation is not supported by this browser.");
-          return;
-        }
+  useEffect(() => {
+    if (!userData) return;
+    if (!navigator.geolocation) return;
 
-        const watchId = navigator.geolocation.watchPosition((pos)=>{
-            updateLocation(pos.coords.latitude,pos.coords.longitude)
-        }, (error) => {
-            console.log("watchPosition error", error)
-        })
+    const updateLocation = async (lat, lon) => {
+      const now = Date.now();
+      if (now - lastSentRef.current < THROTTLE_MS) return;
+      lastSentRef.current = now;
+      try {
+        await axios.post(
+          `${serverUrl}/api/user/update-location`,
+          { lat, lon },
+          { withCredentials: true }
+        );
+      } catch (error) {
+        console.log("update location error", error?.message);
+      }
+    };
 
-        return () => {
-            if (watchId !== undefined) {
-                navigator.geolocation.clearWatch(watchId);
-            }
-        };
-    },[userData])
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => updateLocation(pos.coords.latitude, pos.coords.longitude),
+      (error) => console.log("watchPosition error", error?.message),
+      { maximumAge: 15000 }
+    );
+
+    return () => {
+      if (watchId !== undefined) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+    };
+  }, [userData]);
 }
 
-export default useUpdateLocation
+export default useUpdateLocation;

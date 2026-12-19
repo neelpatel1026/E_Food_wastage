@@ -1,57 +1,71 @@
-import React from 'react'
-import scooter from "../assets/scooter.png"
-import home from "../assets/home.png"
-import "leaflet/dist/leaflet.css"
-import L from "leaflet"
-import { MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet'
+import React from "react";
+import scooter from "../assets/scooter.png";
+import home from "../assets/home.png";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+import { MapContainer, Marker, Polyline, Popup, TileLayer } from "react-leaflet";
+
 const deliveryBoyIcon = new L.Icon({
-    iconUrl: scooter,
-    iconSize: [40, 40],
-    iconAnchor: [20, 40]
-})
+  iconUrl: scooter,
+  iconSize: [38, 38],
+  iconAnchor: [19, 38],
+});
 const customerIcon = new L.Icon({
-    iconUrl: home,
-    iconSize: [40, 40],
-    iconAnchor: [20, 40]
-})
+  iconUrl: home,
+  iconSize: [38, 38],
+  iconAnchor: [19, 38],
+});
+
 function DeliveryBoyTracking({ data }) {
+  const deliveryBoyLat = data?.deliveryBoyLocation?.lat;
+  const deliveryBoyLon = data?.deliveryBoyLocation?.lon;
+  const customerLat = data?.customerLocation?.lat;
+  const customerLon = data?.customerLocation?.lon;
 
-    const deliveryBoyLat = data.deliveryBoyLocation.lat
-    const deliveryBoylon = data.deliveryBoyLocation.lon
-    const customerLat = data.customerLocation.lat
-    const customerlon = data.customerLocation.lon
+  const hasDeliveryCoords = deliveryBoyLat != null && deliveryBoyLon != null;
+  const hasCustomerCoords = customerLat != null && customerLon != null;
 
-    const path = [
-        [deliveryBoyLat, deliveryBoylon],
-        [customerLat, customerlon]
-    ]
-
-    const center = [deliveryBoyLat, deliveryBoylon]
-
+  if (!hasDeliveryCoords && !hasCustomerCoords) {
     return (
-        <div className='w-full h-100 mt-3 rounded-xl overflow-hidden shadow-md'>
-            <MapContainer
-                className={"w-full h-full"}
-                center={center}
-                zoom={16}
-            >
-                <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-             <Marker position={[deliveryBoyLat,deliveryBoylon]} icon={deliveryBoyIcon}>
-             <Popup>Delivery Boy</Popup>
-             </Marker>
-              <Marker position={[customerLat,customerlon]} icon={customerIcon}>
-             <Popup>Delivery Boy</Popup>
-             </Marker>
+      <div className="w-full h-64 sm:h-80 mt-3 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center text-xs text-gray-500 font-semibold">
+        Waiting for live GPS coordinates...
+      </div>
+    );
+  }
 
+  const center = hasDeliveryCoords
+    ? [deliveryBoyLat, deliveryBoyLon]
+    : [customerLat, customerLon];
 
-<Polyline positions={path} color='blue' weight={4}/>
+  const path =
+    hasDeliveryCoords && hasCustomerCoords
+      ? [
+          [deliveryBoyLat, deliveryBoyLon],
+          [customerLat, customerLon],
+        ]
+      : [];
 
-            </MapContainer>
-        </div>
-    )
+  return (
+    <div className="w-full h-64 sm:h-80 md:h-96 mt-3 rounded-xl overflow-hidden shadow-sm border border-gray-200">
+      <MapContainer className="w-full h-full" center={center} zoom={15}>
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        {hasDeliveryCoords && (
+          <Marker position={[deliveryBoyLat, deliveryBoyLon]} icon={deliveryBoyIcon}>
+            <Popup>Delivery Partner</Popup>
+          </Marker>
+        )}
+        {hasCustomerCoords && (
+          <Marker position={[customerLat, customerLon]} icon={customerIcon}>
+            <Popup>Customer Delivery Location</Popup>
+          </Marker>
+        )}
+        {path.length === 2 && <Polyline positions={path} color="#F97316" weight={4} />}
+      </MapContainer>
+    </div>
+  );
 }
 
-export default DeliveryBoyTracking
+export default DeliveryBoyTracking;

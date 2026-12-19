@@ -1,125 +1,8 @@
-// /* eslint-disable no-unused-vars */
-// import React from 'react'
-// import { IoIosArrowRoundBack } from "react-icons/io";
-// import { useDispatch, useSelector } from 'react-redux';
-// import { useNavigate } from 'react-router-dom';
-// import { FaUtensils } from "react-icons/fa";
-// import { useState } from 'react';
-// import { useRef } from 'react';
-// import axios from 'axios';
-// import { serverUrl } from '../App';
-// import { setMyShopData } from '../redux/ownerSlice';
-// import { ClipLoader } from 'react-spinners';
-// function CreateEditShop() {
-//     const navigate = useNavigate()
-//     const { myShopData } = useSelector(state => state.owner)
-//     const { currentCity,currentState,currentAddress } = useSelector(state => state.user)
-//     const [name,setName]=useState(myShopData?.name || "")
-//      const [address,setAddress]=useState(myShopData?.address || currentAddress)
-//      const [city,setCity]=useState(myShopData?.city || currentCity)
-//        const [state,setState]=useState(myShopData?.state || currentState)
-//        const [frontendImage,setFrontendImage]=useState(myShopData?.image || null)
-//        const [backendImage,setBackendImage]=useState(null)
-//        const [loading,setLoading]=useState(false)
-//        const dispatch=useDispatch()
-//        const handleImage=(e)=>{
-//         const file=e.target.files[0]
-//         setBackendImage(file)
-//         setFrontendImage(URL.createObjectURL(file))
-//        }
-
-//        const handleSubmit=async (e)=>{
-//         e.preventDefault()
-//         setLoading(true)
-//         try {
-//            const formData=new FormData()
-//            formData.append("name",name) 
-//            formData.append("city",city) 
-//            formData.append("state",state) 
-//            formData.append("address",address) 
-//            if(backendImage){
-//             formData.append("image",backendImage)
-//            }
-//            const result=await axios.post(`${serverUrl}/api/shop/create-edit`,formData,{withCredentials:true})
-//            dispatch(setMyShopData(result.data))
-//           setLoading(false)
-//           navigate("/")
-//         } catch (error) {
-//             console.log(error)
-//             setLoading(false)
-//         }
-//        }
-//     return (
-//         <div className='flex justify-center flex-col items-center p-6 bg-linear-to-br from-orange-50 relative to-white min-h-screen'>
-//             <div className='absolute top-5 left-5 z-10 mb-2.5' onClick={() => navigate("/")}>
-//                 <IoIosArrowRoundBack size={35} className='text-[#ff4d2d]' />
-//             </div>
-
-//             <div className='max-w-lg w-full bg-white shadow-xl rounded-2xl p-8 border border-orange-100'>
-//                 <div className='flex flex-col items-center mb-6'>
-//                     <div className='bg-orange-100 p-4 rounded-full mb-4'>
-//                         <FaUtensils className='text-[#ff4d2d] w-16 h-16' />
-//                     </div>
-//                     <div className="text-3xl font-extrabold text-gray-900">
-//                         {myShopData ? "Edit Shop" : "Add Shop"}
-//                     </div>
-//                 </div>
-//                 <form className='space-y-5' onSubmit={handleSubmit}>
-//                     <div>
-//                         <label className='block text-sm font-medium text-gray-700 mb-1'>Name</label>
-//                         <input type="text" placeholder='Enter Shop Name' className='w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500'
-//                         onChange={(e)=>setName(e.target.value)}
-//                         value={name}
-//                         />
-//                     </div>
-//                     <div>
-//                         <label className='block text-sm font-medium text-gray-700 mb-1'>shop Image</label>
-//                         <input type="file" accept='image/*' className='w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500' onChange={handleImage}  />
-//                         {frontendImage &&   <div className='mt-4'>
-//                             <img src={frontendImage} alt="" className='w-full h-48 object-cover rounded-lg border'/>
-//                         </div>}
-                      
-//                     </div>
-//                     <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-//                         <div>
-//                            <label className='block text-sm font-medium text-gray-700 mb-1'>City</label>
-//                         <input type="text" placeholder='City' className='w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500' onChange={(e)=>setCity(e.target.value)}
-//                         value={city}/> 
-//                         </div>
-//                         <div>
-//                             <label className='block text-sm font-medium text-gray-700 mb-1'>State</label>
-//                         <input type="text" placeholder='State' className='w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500' onChange={(e)=>setState(e.target.value)}
-//                         value={state}/> 
-//                         </div>
-//                     </div>
-//                     <div>
-//                         <label className='block text-sm font-medium text-gray-700 mb-1'>Address</label>
-//                         <input type="text" placeholder='Enter Shop Address' className='w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500' onChange={(e)=>setAddress(e.target.value)}
-//                         value={address}/> 
-//                     </div>
-//                     <button className='w-full bg-[#ff4d2d] text-white px-6 py-3 rounded-lg font-semibold shadow-md hover:bg-orange-600 hover:shadow-lg transition-all duration-200 cursor-pointer' disabled={loading}>
-//                         {loading?<ClipLoader size={20} color='white'/>:"Save"}
-                    
-//                     </button>
-//                 </form>
-//             </div>
-                
-                
-
-//         </div>
-//     )
-// }
-
-// export default CreateEditShop
-
-
-/* eslint-disable no-unused-vars */
-import React from "react";
+import React, { useState } from "react";
 import { IoIosArrowRoundBack } from "react-icons/io";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { FaUtensils } from "react-icons/fa";
-import { useState } from "react";
+import { FaShieldAlt, FaUtensils } from "react-icons/fa";
 import axios from "axios";
 import { serverUrl } from "../App";
 import { setMyShopData } from "../redux/ownerSlice";
@@ -127,209 +10,233 @@ import { ClipLoader } from "react-spinners";
 
 function CreateEditShop() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const { myShopData } = useSelector((state) => state.owner);
-  const { currentCity, currentState, currentAddress } = useSelector(
-    (state) => state.user
-  );
+  const { currentCity, currentState, currentAddress } = useSelector((state) => state.user);
 
   const [name, setName] = useState(myShopData?.name || "");
-  const [address, setAddress] = useState(myShopData?.address || currentAddress);
-  const [city, setCity] = useState(myShopData?.city || currentCity);
-  const [state, setState] = useState(myShopData?.state || currentState);
+  const [description, setDescription] = useState(myShopData?.description || "");
+  const [phone, setPhone] = useState(myShopData?.phone || "");
+  const [fssaiNumber, setFssaiNumber] = useState(myShopData?.fssaiNumber || "");
+  const [openTime, setOpenTime] = useState(myShopData?.openingHours?.open || "09:00");
+  const [closeTime, setCloseTime] = useState(myShopData?.openingHours?.close || "22:00");
+  const [address, setAddress] = useState(myShopData?.address || currentAddress || "");
+  const [city, setCity] = useState(myShopData?.city || currentCity || "");
+  const [state, setState] = useState(myShopData?.state || currentState || "");
   const [frontendImage, setFrontendImage] = useState(myShopData?.image || null);
   const [backendImage, setBackendImage] = useState(null);
   const [loading, setLoading] = useState(false);
-
-  const dispatch = useDispatch();
+  const [err, setErr] = useState("");
 
   const handleImage = (e) => {
     const file = e.target.files[0];
+    if (!file) return;
     setBackendImage(file);
     setFrontendImage(URL.createObjectURL(file));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setErr("");
+    if (!name.trim() || !city.trim() || !state.trim() || !address.trim()) {
+      setErr("Business name, city, state, and address are required.");
+      return;
+    }
+    if (!myShopData && !backendImage) {
+      setErr("Please upload a shop image.");
+      return;
+    }
 
+    setLoading(true);
     try {
       const formData = new FormData();
+      formData.append("name", name.trim());
+      formData.append("description", description.trim());
+      formData.append("phone", phone.trim());
+      formData.append("fssaiNumber", fssaiNumber.trim());
+      formData.append("openTime", openTime);
+      formData.append("closeTime", closeTime);
+      formData.append("city", city.trim());
+      formData.append("state", state.trim());
+      formData.append("address", address.trim());
+      if (backendImage) formData.append("image", backendImage);
 
-      formData.append("name", name);
-      formData.append("city", city);
-      formData.append("state", state);
-      formData.append("address", address);
-
-      if (backendImage) {
-        formData.append("image", backendImage);
-      }
-
-      const result = await axios.post(
-        `${serverUrl}/api/shop/create-edit`,
-        formData,
-        { withCredentials: true }
-      );
-
+      const result = await axios.post(`${serverUrl}/api/shop/create-edit`, formData, {
+        withCredentials: true,
+      });
       dispatch(setMyShopData(result.data));
-
-      setLoading(false);
-      navigate("/");
+      navigate("/owner");
     } catch (error) {
-      console.log(error);
+      setErr(error?.response?.data?.message || "Failed to save shop details.");
+    } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center px-6 py-10
-      bg-[#FAFAFA] relative"
-    >
+    <div className="min-h-screen flex flex-col items-center px-4 sm:px-6 py-6 sm:py-10 bg-[#FAFAFA]">
+      <div className="w-full max-w-xl space-y-5">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white shadow-xs border border-gray-200 hover:bg-gray-50 transition cursor-pointer"
+          onClick={() => navigate("/owner")}
+        >
+          <IoIosArrowRoundBack size={24} className="text-orange-500" />
+          <span className="text-xs font-bold text-gray-700 pr-1">Back to Owner Panel</span>
+        </button>
 
-      {/* Back Button */}
-      <div
-        className="absolute top-6 left-6 p-2 rounded-full bg-white shadow-sm border border-gray-200
-        hover:scale-105 transition cursor-pointer"
-        onClick={() => navigate("/")}
-      >
-        <IoIosArrowRoundBack size={30} className="text-orange-500" />
-      </div>
-
-      {/* Form Card */}
-      <div
-        className="w-full max-w-lg bg-white
-        shadow-sm rounded-3xl p-8 border border-gray-200"
-      >
-
-        {/* Header */}
-        <div className="flex flex-col items-center mb-8">
-
-          <div className="bg-orange-50 p-5 rounded-full mb-4 border border-orange-100">
-            <FaUtensils className="text-orange-500 w-10 h-10" />
+        <div className="w-full bg-white shadow-xs rounded-3xl p-6 sm:p-8 border border-gray-200">
+          <div className="flex flex-col items-center mb-6 text-center">
+            <div className="bg-orange-50 p-4 rounded-full mb-3 border border-orange-100">
+              <FaUtensils className="text-orange-500 w-9 h-9" />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+              {myShopData ? "Edit Restaurant Profile" : "Register Restaurant / Bakery"}
+            </h1>
+            <p className="text-gray-500 text-xs sm:text-sm mt-1">
+              Manage business details, FSSAI license, and daily operating hours
+            </p>
+            {myShopData && (
+              <span
+                className={`mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase px-3 py-1 rounded-full border ${
+                  myShopData.status === "approved"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : "bg-amber-50 text-amber-700 border-amber-200"
+                }`}
+              >
+                <FaShieldAlt size={9} /> Business Verification: {myShopData.status || "pending"}
+              </span>
+            )}
           </div>
 
-          <h1 className="text-3xl font-extrabold text-gray-900">
-            {myShopData ? "Edit Shop" : "Add Shop"}
-          </h1>
+          <form className="space-y-5" onSubmit={handleSubmit}>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Business Name *</label>
+              <input
+                type="text"
+                placeholder="e.g. Sunrise Artisan Bakery"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm text-gray-800"
+                onChange={(e) => setName(e.target.value)}
+                value={name}
+              />
+            </div>
 
-          <p className="text-gray-500 text-sm mt-1">
-            Manage your restaurant information
-          </p>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Short Bio / Specialty</label>
+              <input
+                type="text"
+                placeholder="Fresh breads, sandwiches, pastries & surplus boxes"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-orange-500 text-sm text-gray-800"
+                onChange={(e) => setDescription(e.target.value)}
+                value={description}
+              />
+            </div>
 
-        </div>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Storefront Image *</label>
+              <input
+                type="file"
+                accept="image/*"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600"
+                onChange={handleImage}
+              />
+              {frontendImage && (
+                <div className="mt-3 overflow-hidden rounded-xl border border-gray-200">
+                  <img src={frontendImage} alt="Shop preview" className="w-full h-48 object-cover" />
+                </div>
+              )}
+            </div>
 
-        {/* Form */}
-        <form className="space-y-6" onSubmit={handleSubmit}>
-
-          {/* Name */}
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Shop Name
-            </label>
-
-            <input
-              type="text"
-              placeholder="Enter Shop Name"
-              className="w-full px-4 py-3 rounded-xl border border-gray-200
-              focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100
-              transition text-sm text-gray-800"
-              onChange={(e) => setName(e.target.value)}
-              value={name}
-            />
-          </div>
-
-          {/* Image */}
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Shop Image
-            </label>
-
-            <input
-              type="file"
-              accept="image/*"
-              className="w-full px-4 py-3 rounded-xl border border-gray-200
-              focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm text-gray-500"
-              onChange={handleImage}
-            />
-
-            {frontendImage && (
-              <div className="mt-4 overflow-hidden rounded-xl border border-gray-200">
-                <img
-                  src={frontendImage}
-                  alt=""
-                  className="w-full h-52 object-cover"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">FSSAI License No.</label>
+                <input
+                  type="text"
+                  placeholder="14-digit FSSAI number"
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-emerald-500 text-sm font-mono text-gray-800"
+                  onChange={(e) => setFssaiNumber(e.target.value)}
+                  value={fssaiNumber}
                 />
               </div>
-            )}
-          </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Business Phone</label>
+                <input
+                  type="text"
+                  placeholder="Contact number"
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-orange-500 text-sm text-gray-800"
+                  onChange={(e) => setPhone(e.target.value)}
+                  value={phone}
+                />
+              </div>
+            </div>
 
-          {/* City + State */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Opening Time</label>
+                <input
+                  type="time"
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-orange-500 text-sm text-gray-800"
+                  onChange={(e) => setOpenTime(e.target.value)}
+                  value={openTime}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Closing Time</label>
+                <input
+                  type="time"
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-orange-500 text-sm text-gray-800"
+                  onChange={(e) => setCloseTime(e.target.value)}
+                  value={closeTime}
+                />
+              </div>
+            </div>
 
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                City
-              </label>
-
-              <input
-                type="text"
-                placeholder="City"
-                className="w-full px-4 py-3 rounded-xl border border-gray-200
-                focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm text-gray-800"
-                onChange={(e) => setCity(e.target.value)}
-                value={city}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">City *</label>
+                <input
+                  type="text"
+                  placeholder="City"
+                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-orange-500 text-sm text-gray-800"
+                  onChange={(e) => setCity(e.target.value)}
+                  value={city}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">State *</label>
+                <input
+                  type="text"
+                  placeholder="State"
+                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-orange-500 text-sm text-gray-800"
+                  onChange={(e) => setState(e.target.value)}
+                  value={state}
+                />
+              </div>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                State
-              </label>
-
+              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Address *</label>
               <input
                 type="text"
-                placeholder="State"
-                className="w-full px-4 py-3 rounded-xl border border-gray-200
-                focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm text-gray-800"
-                onChange={(e) => setState(e.target.value)}
-                value={state}
+                placeholder="Enter Shop Address"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-orange-500 text-sm text-gray-800"
+                onChange={(e) => setAddress(e.target.value)}
+                value={address}
               />
             </div>
 
-          </div>
+            {err && <p className="text-red-600 text-xs font-bold bg-red-50 border border-red-200 px-3 py-2 rounded-xl">{err}</p>}
 
-          {/* Address */}
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Address
-            </label>
-
-            <input
-              type="text"
-              placeholder="Enter Shop Address"
-              className="w-full px-4 py-3 rounded-xl border border-gray-200
-              focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 text-sm text-gray-800"
-              onChange={(e) => setAddress(e.target.value)}
-              value={address}
-            />
-          </div>
-
-          {/* Submit */}
-          <button
-            className="w-full bg-orange-500 hover:bg-orange-600
-            text-white py-3 rounded-xl font-bold uppercase tracking-wider text-sm
-            shadow-sm hover:scale-[1.01] transition flex items-center justify-center cursor-pointer"
-            disabled={loading}
-          >
-            {loading ? (
-              <ClipLoader size={20} color="white" />
-            ) : (
-              "Save Details"
-            )}
-          </button>
-
-        </form>
+            <button
+              type="submit"
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white py-3 rounded-xl font-bold uppercase tracking-wider text-sm shadow-xs transition flex items-center justify-center cursor-pointer"
+              disabled={loading}
+            >
+              {loading ? <ClipLoader size={18} color="white" /> : "Save Restaurant Profile"}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

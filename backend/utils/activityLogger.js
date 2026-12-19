@@ -1,5 +1,7 @@
 import ActivityLog from "../models/activityLog.model.js";
 import User from "../models/user.model.js";
+import { isSuperAdminEmail } from "./superAdmin.js";
+import { emitToAdmins } from "./socketEmitter.js";
 
 export const logActivity = async (req, data) => {
   try {
@@ -11,21 +13,17 @@ export const logActivity = async (req, data) => {
     let email = data.email || "";
 
     if (userId) {
-      const user = await User.findById(userId);
+      const user = await User.findById(userId).select("fullName role email");
       if (user) {
         userName = user.fullName;
-        userRole = user.role;
+        userRole = isSuperAdminEmail(user.email) ? "superAdmin" : user.role;
         email = user.email;
-        // Dynamically promote SUPER_ADMIN_EMAIL to superAdmin
-        if (email && process.env.SUPER_ADMIN_EMAIL && email.toLowerCase() === process.env.SUPER_ADMIN_EMAIL.toLowerCase()) {
-          userRole = "superAdmin";
-        }
       }
     }
 
     const ipAddress = req?.headers?.["x-forwarded-for"] || req?.socket?.remoteAddress || "";
 
-    // Create entry in background
+    // Create entry in background and broadcast live to admins
     ActivityLog.create({
       activityType,
       action,
@@ -38,7 +36,11 @@ export const logActivity = async (req, data) => {
       description,
       ipAddress,
       status
-    }).catch(err => console.error("Async ActivityLog.create error:", err));
+    })
+      .then((doc) => {
+        emitToAdmins("adminActivity", doc);
+      })
+      .catch(err => console.error("Async ActivityLog.create error:", err));
 
   } catch (error) {
     console.error("Activity logging error:", error);

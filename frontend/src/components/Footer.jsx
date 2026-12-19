@@ -40,6 +40,11 @@ function Footer() {
                 Shopping Cart
               </span>
             </li>
+            <li>
+              <span className="hover:text-orange-500 cursor-pointer transition" onClick={() => navigate("/support")}>
+                Help &amp; Complaints
+              </span>
+            </li>
           </ul>
         </div>
 

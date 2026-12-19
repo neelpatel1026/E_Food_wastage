@@ -23,12 +23,28 @@ import TrackOrderPage from "./pages/TrackOrderPage";
 import Shop from "./pages/Shop";
 import PaymentPage from "./pages/PaymentPage";
 import AdminDashboard from "./pages/AdminDashboard";
+import SupportPage from "./pages/SupportPage";
+import ProfilePage from "./pages/ProfilePage";
+import ImpactDashboard from "./pages/ImpactDashboard";
+import RewardsPage from "./pages/RewardsPage";
+import SupportChatbot from "./components/SupportChatbot";
+import OwnerDashboard from "./components/OwnerDashboard";
+import DeliveryBoy from "./components/DeliveryBoy";
+import Footer from "./components/Footer";
 import { useEffect } from "react";
 import { io } from "socket.io-client";
 import { setSocket } from "./redux/userSlice";
 
 // export const serverUrl="http://localhost:8000"
+// eslint-disable-next-line react-refresh/only-export-components
 export const serverUrl = import.meta.env.VITE_API_URL;
+
+const getRoleHome = (role) => {
+  if (role === "superAdmin") return "/admin";
+  if (role === "owner") return "/owner";
+  if (role === "deliveryBoy") return "/delivery";
+  return "/";
+};
 
 function App() {
   const { userData, isLoading, socket } = useSelector((state) => state.user);
@@ -83,70 +99,132 @@ function App() {
 
   const isOwnerOrAdmin = userData && (userData.role === "owner" || userData.role === "superAdmin");
   const isCustomer = userData && userData.role === "user";
+  const isDelivery = userData && userData.role === "deliveryBoy";
+  const roleHome = userData ? getRoleHome(userData.role) : "/signin";
 
   return (
+    <>
     <Routes>
       <Route
         path="/signup"
-        element={!userData ? <SignUp /> : <Navigate to={"/"} />}
+        element={!userData ? <SignUp /> : <Navigate to={roleHome} replace />}
       />
       <Route
         path="/signin"
-        element={!userData ? <SignIn /> : <Navigate to={"/"} />}
+        element={!userData ? <SignIn /> : <Navigate to={roleHome} replace />}
       />
       <Route
         path="/forgot-password"
-        element={!userData ? <ForgotPassword /> : <Navigate to={"/"} />}
+        element={!userData ? <ForgotPassword /> : <Navigate to={roleHome} replace />}
       />
       <Route
         path="/"
-        element={userData ? <Home /> : <Navigate to={"/signin"} />}
+        element={
+          !userData ? (
+            <Navigate to="/signin" replace />
+          ) : userData.role !== "user" ? (
+            <Navigate to={roleHome} replace />
+          ) : (
+            <Home />
+          )
+        }
+      />
+      <Route
+        path="/owner"
+        element={
+          isOwnerOrAdmin ? (
+            <div className="w-full min-h-screen pt-20 sm:pt-24 flex flex-col justify-between items-center bg-[#FAFAFA] overflow-x-hidden">
+              <div className="w-full flex flex-col items-center flex-grow">
+                <OwnerDashboard />
+              </div>
+              <Footer />
+            </div>
+          ) : (
+            <Navigate to={roleHome} replace />
+          )
+        }
+      />
+      <Route
+        path="/delivery"
+        element={
+          isDelivery ? (
+            <div className="w-full min-h-screen pt-20 sm:pt-24 flex flex-col justify-between items-center bg-[#FAFAFA] overflow-x-hidden">
+              <DeliveryBoy />
+            </div>
+          ) : (
+            <Navigate to={roleHome} replace />
+          )
+        }
       />
       <Route
         path="/create-edit-shop"
-        element={isOwnerOrAdmin ? <CreateEditShop /> : <Navigate to={userData ? "/" : "/signin"} />}
+        element={isOwnerOrAdmin ? <CreateEditShop /> : <Navigate to={roleHome} />}
       />
       <Route
         path="/add-item"
-        element={isOwnerOrAdmin ? <AddItem /> : <Navigate to={userData ? "/" : "/signin"} />}
+        element={isOwnerOrAdmin ? <AddItem /> : <Navigate to={roleHome} />}
       />
       <Route
         path="/edit-item/:itemId"
-        element={isOwnerOrAdmin ? <EditItem /> : <Navigate to={userData ? "/" : "/signin"} />}
+        element={isOwnerOrAdmin ? <EditItem /> : <Navigate to={roleHome} />}
       />
       <Route
         path="/cart"
-        element={isCustomer ? <CartPage /> : <Navigate to={userData ? "/" : "/signin"} />}
+        element={isCustomer ? <CartPage /> : <Navigate to={roleHome} />}
       />
       <Route
         path="/checkout"
-        element={isCustomer ? <CheckOut /> : <Navigate to={userData ? "/" : "/signin"} />}
+        element={isCustomer ? <CheckOut /> : <Navigate to={roleHome} />}
       />
       <Route
         path="/order-placed"
-        element={isCustomer ? <OrderPlaced /> : <Navigate to={userData ? "/" : "/signin"} />}
+        element={isCustomer ? <OrderPlaced /> : <Navigate to={roleHome} />}
       />
       <Route
         path="/my-orders"
-        element={userData ? <MyOrders /> : <Navigate to={"/signin"} />}
+        element={userData ? <MyOrders /> : <Navigate to="/signin" />}
       />
       <Route
         path="/track-order/:orderId"
-        element={userData ? <TrackOrderPage /> : <Navigate to={"/signin"} />}
+        element={userData ? <TrackOrderPage /> : <Navigate to="/signin" />}
       />
       <Route
         path="/shop/:shopId"
-        element={userData ? <Shop /> : <Navigate to={"/signin"} />}
+        element={userData ? <Shop /> : <Navigate to="/signin" />}
       />
       <Route
         path="/payment/:orderId"
-        element={isCustomer ? <PaymentPage /> : <Navigate to={userData ? "/" : "/signin"} />}
+        element={isCustomer ? <PaymentPage /> : <Navigate to={roleHome} />}
+      />
+      <Route
+        path="/profile"
+        element={userData ? <ProfilePage /> : <Navigate to="/signin" />}
+      />
+      <Route
+        path="/support"
+        element={userData ? <SupportPage /> : <Navigate to="/signin" />}
+      />
+      <Route
+        path="/impact"
+        element={userData ? <ImpactDashboard /> : <Navigate to="/signin" />}
+      />
+      <Route
+        path="/rewards"
+        element={userData ? <RewardsPage /> : <Navigate to="/signin" />}
       />
       <Route
         path="/admin"
-        element={userData && userData.role === "superAdmin" ? <AdminDashboard /> : <Navigate to={"/"} />}
+        element={
+          userData && userData.role === "superAdmin" ? (
+            <AdminDashboard />
+          ) : (
+            <Navigate to={roleHome} replace />
+          )
+        }
       />
     </Routes>
+    {userData && <SupportChatbot />}
+    </>
   );
 }
 
